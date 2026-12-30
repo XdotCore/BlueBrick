@@ -5,3 +5,8 @@ edition = "2024"
 
 [dependencies]
 bluebrick-bindings.workspace = true
+clap = { version = "4.6.10", features = ["derive"] }
+
+[[bin]]
+name = "bbbgen"
+path = "src/main.rs"

@@ -155,7 +155,6 @@ version = "0.1.0"
 dependencies = [
  "ariadne",
  "chumsky",
- "clap",
  "thiserror 2.0.27",
  "walkdir",
 ]
@@ -165,6 +164,7 @@ name = "bluebrick-bindings-codegen"
 version = "0.1.0"
 dependencies = [
  "bluebrick-bindings",
+ "clap",
 ]
 
 [[package]]
