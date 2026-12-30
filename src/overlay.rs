@@ -6,10 +6,10 @@ use std::{error::Error, path::PathBuf, sync::mpsc::{self, Sender}};
 use bluebrick_proxy::Config;
 use bluebrick::imgui::{self, Condition, ConfigFlags, FontConfig, FontGlyphRanges, FontSource, Key, Ui};
 
-use crate::BBEvent;
+use crate::{BBEvent, overlay::{platforms::Platform, renderers::Renderer}};
 use crate::logger::{MainLogger, main_log};
-use crate::overlay::renderers::{RendererEvent, SomeRenderer, SomeRendererHandle};
-use crate::overlay::platforms::{PlatformEvent, SomePlatform, SomePlatformHandle};
+use crate::overlay::renderers::{RendererEvent, RendererVariant, RendererHandle};
+use crate::overlay::platforms::{PlatformEvent, SomePlatform, PlatformHandle};
 use crate::subbrick::SubBrickManager;
 
 pub enum OverlayEvent {
@@ -28,7 +28,7 @@ impl Into<BBEvent> for OverlayEvent {
 pub struct Overlay {
     imgui: imgui::Context,
     platform: SomePlatform,
-    renderer: SomeRenderer,
+    renderer: RendererVariant,
     show_hide_key: Key,
     is_showing: bool,
     show_demo_window: bool,
@@ -39,7 +39,7 @@ pub struct Overlay {
 impl Overlay {
     pub fn new(config: Config) -> Result<Self, Box<dyn Error>> {
         let platform = SomePlatform::new(config)?;
-        let renderer = SomeRenderer::new(config)?;
+        let renderer = RendererVariant::new(config)?;
 
         let mut imgui = imgui::Context::create();
         imgui.style_mut().use_dark_colors();
@@ -131,6 +131,9 @@ impl Overlay {
     }
 
     pub fn draw(&mut self, subbrick_manager: &mut SubBrickManager) {
+        self.platform.new_frame();
+        self.renderer.new_frame();
+
         let ui = self.imgui.new_frame();
 
         if ui.is_key_pressed(self.show_hide_key) {
@@ -181,6 +184,9 @@ impl Overlay {
 
             subbrick_manager.draw_all(ui);
         }
+
+        let draw_data = self.imgui.render();
+        self.renderer.render(draw_data);
     }
 
     fn show_logs(ui: &Ui, opened: &mut bool) {
@@ -230,15 +236,15 @@ impl Overlay {
 
 pub struct OverlayHandle {
     tx: Sender<BBEvent>,
-    platform: SomePlatformHandle,
+    platform: PlatformHandle,
     #[allow(unused)]
-    renderer: SomeRendererHandle,
+    renderer: RendererHandle,
 }
 
 impl OverlayHandle {
     pub fn new(config: Config, tx: Sender<BBEvent>) -> Self {
-        let platform = SomePlatformHandle::new(config, tx.clone());
-        let renderer = SomeRendererHandle::new(config, tx.clone());
+        let platform = PlatformHandle::new(config, tx.clone());
+        let renderer = RendererHandle::new(config, tx.clone());
 
         Self {
             tx,

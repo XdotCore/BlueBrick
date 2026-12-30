@@ -1,4 +1,4 @@
-use std::{ffi::{c_char, CString}, sync::OnceLock};
+use std::{ffi::{c_char, CString}, sync::LazyLock};
 
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
@@ -39,29 +39,53 @@ pub trait HasLogger {
 
 #[macro_export]
 macro_rules! log {
+    ($($arg:tt)*) => {
+        $crate::log_to!(Self::logger(), $($arg)*)
+    }
+}
+#[macro_export]
+macro_rules! log_to {
     ($dst:expr, $($arg:tt)*) => {
-        $dst.log(&format!($($arg)*));
+        bluebrick::logger::Logger::log($dst, &format!($($arg)*))
     }
 }
 
 #[macro_export]
 macro_rules! log_debug {
+    ($($arg:tt)*) => {
+        $crate::log_debug_to!(Self::logger(), $($arg)*)
+    }
+}
+#[macro_export]
+macro_rules! log_debug_to {
     ($dst:expr, $($arg:tt)*) => {
-        $dst.log_debug(&format!($($arg)*));
+        bluebrick::logger::Logger::log_debug($dst, &format!($($arg)*))
     }
 }
 
 #[macro_export]
 macro_rules! log_warning {
+    ($($arg:tt)*) => {
+        $crate::log_warning_to!(Self::logger(), $($arg)*)
+    }
+}
+#[macro_export]
+macro_rules! log_warning_to {
     ($dst:expr, $($arg:tt)*) => {
-        $dst.log_warning(&format!($($arg)*));
+        bluebrick::logger::Logger::log_warning($dst, &format!($($arg)*))
     }
 }
 
 #[macro_export]
 macro_rules! log_error {
+    ($($arg:tt)*) => {
+        $crate::log_error_to!(Self::logger(), $($arg)*)
+    }
+}
+#[macro_export]
+macro_rules! log_error_to {
     ($dst:expr, $($arg:tt)*) => {
-        $dst.log_error(&format!($($arg)*));
+        bluebrick::logger::Logger::log_error($dst, &format!($($arg)*))
     }
 }
 
@@ -72,13 +96,13 @@ struct BBLoggerApi {
 }
 
 fn get_bb_logger_api() -> &'static Container<BBLoggerApi> {
-    static GET_API: OnceLock<Container<BBLoggerApi>> = OnceLock::new();
-    GET_API.get_or_init(|| {
+    static LOGGER_API: LazyLock<Container<BBLoggerApi>> = LazyLock::new(|| {
         match unsafe { Container::<BBLoggerApi>::load("bluebrick/bluebrick") } {
             Ok(api) => api,
             Err(e) => panic!("{e}")
         }
-    })
+    });
+    &LOGGER_API
 }
 
 pub struct LibraryLogger {

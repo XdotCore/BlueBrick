@@ -1,6 +1,6 @@
 #![allow(nonstandard_style)]
 
-use std::{error::Error, slice::from_raw_parts_mut, sync::mpsc::{self, Sender}};
+use std::{error::Error, slice, sync::mpsc::{self, Sender}};
 
 use bluebrick::imgui;
 use dlopen::wrapper::{Container, WrapperApi};
@@ -19,7 +19,7 @@ use windows::{
 
 use crate::{BBEvent, BLUEBRICK_HANDLE};
 use crate::overlay::OverlayEvent;
-use crate::overlay::platforms::{Platform, PlatformEvent, PlatformHandle, SomePlatformHandle};
+use crate::overlay::platforms::{Platform, PlatformEvent, PlatformHandle};
 
 unsafe extern "C" {
     fn _ImGui_ImplWin32_Init(hwnd: HWND) -> bool;
@@ -43,7 +43,6 @@ static_detour! {
 pub enum Win32Event {
     SetWindow { ptr: usize, tx: Sender<()> },
     GetTrueWNDPROC { tx: Sender<WNDPROC> },
-    NewFrame { tx: Sender<()> },
 }
 
 impl Into<BBEvent> for Win32Event {
@@ -59,7 +58,7 @@ pub struct Win32 {
 
 impl Win32 {
     fn FakeWndProc(hwnd: HWND, mut msg: u32, mut wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-        let result = unsafe {
+        unsafe {
             let io = imgui::sys::igGetIO();
 
             if _ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam).as_bool() {
@@ -90,7 +89,7 @@ impl Win32 {
 
             let true_wndproc = if let Some(bb) = BLUEBRICK_HANDLE.get() {
                 #[allow(irrefutable_let_patterns)]
-                if let SomePlatformHandle::Win32(win32) = &bb.overlay.platform {
+                if let PlatformHandle::Win32(win32) = &bb.overlay.platform {
                     win32.get_true_wndproc()
                 } else {
                     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -99,26 +98,7 @@ impl Win32 {
                 return DefWindowProcA(hwnd, msg, wparam, lparam);
             };
             CallWindowProcA(true_wndproc, hwnd, msg, wparam, lparam)
-        };
-        result
-    }
-
-    fn set_window(&mut self, ptr: *mut ()) {
-        unsafe {
-            if !self.window.is_invalid() && self.true_wndproc.is_some() {
-                SetWindowLongPtrA(self.window, GWLP_WNDPROC, self.true_wndproc.unwrap() as *const () as _);
-            }
-
-            self.window = HWND(ptr.cast());
-
-            self.true_wndproc = std::mem::transmute(SetWindowLongPtrA(self.window, GWLP_WNDPROC, Self::FakeWndProc as *const () as _));
-
-            _ImGui_ImplWin32_Init(self.window);
         }
-    }
-
-    fn get_true_wndproc(&self) -> WNDPROC {
-        self.true_wndproc
     }
 
     fn attach_hooks() -> Result<(), Box<dyn Error>> {
@@ -127,7 +107,7 @@ impl Win32 {
         unsafe {
             RegisterRawInputDevicesHook.initialize(cont.RegisterRawInputDevices, |raw_input_devices, num_devices, size| {
                 let unusable: RAWINPUTDEVICE_FLAGS = RIDEV_NOLEGACY | RIDEV_CAPTUREMOUSE | RIDEV_APPKEYS | RIDEV_NOHOTKEYS;
-                for input_device in from_raw_parts_mut(raw_input_devices, num_devices as usize) {
+                for input_device in slice::from_raw_parts_mut(raw_input_devices, num_devices as usize) {
                     input_device.dwFlags &= !unusable;
                 }
                 RegisterRawInputDevicesHook.call(raw_input_devices, num_devices, size)
@@ -158,6 +138,24 @@ impl Win32 {
         })
     }
 
+    fn set_window(&mut self, ptr: *mut ()) {
+        unsafe {
+            if !self.window.is_invalid() && self.true_wndproc.is_some() {
+                SetWindowLongPtrA(self.window, GWLP_WNDPROC, self.true_wndproc.unwrap() as *const () as _);
+            }
+
+            self.window = HWND(ptr.cast());
+
+            self.true_wndproc = std::mem::transmute(SetWindowLongPtrA(self.window, GWLP_WNDPROC, Self::FakeWndProc as *const () as _));
+
+            _ImGui_ImplWin32_Init(self.window);
+        }
+    }
+
+    fn get_true_wndproc(&self) -> WNDPROC {
+        self.true_wndproc
+    }
+
     pub fn handle_event(&mut self, event: Win32Event) {
         match event {
             Win32Event::SetWindow { ptr, tx } => {
@@ -165,9 +163,6 @@ impl Win32 {
             }
             Win32Event::GetTrueWNDPROC { tx } => {
                 _ = tx.send(self.get_true_wndproc());
-            }
-            Win32Event::NewFrame { tx } => {
-                _ = tx.send(self.new_frame());
             }
         }
     }
@@ -202,13 +197,5 @@ impl Win32Handle {
         let (gtwtx, gtwrx) = mpsc::channel();
         _ = self.tx.send(Win32Event::GetTrueWNDPROC { tx: gtwtx }.into());
         gtwrx.recv().expect("Bluebrick thread dropped gtwtx")
-    }
-}
-
-impl PlatformHandle for Win32Handle {
-    fn new_frame(&self) {
-        let (nftx, nfrx) = mpsc::channel();
-        _ = self.tx.send(Win32Event::NewFrame { tx: nftx }.into());
-        nfrx.recv().expect("Bluebrick thread dropped nfrx")
     }
 }

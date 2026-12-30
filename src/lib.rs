@@ -2,6 +2,7 @@ pub mod logger;
 mod memutils;
 mod overlay;
 pub mod subbrick;
+mod hooking;
 
 use std::{error::Error, fmt, mem, sync::{OnceLock, mpsc::{self, Sender}}, thread};
 
@@ -32,6 +33,7 @@ fn hook() -> std::result::Result<(), Box<dyn Error>> {
             AddToCoins2.call(coins_ptr, 0, mult, round_to_10s);
         })?;
         AddToCoins2.enable()?;
+        
     }
 
     Ok(())

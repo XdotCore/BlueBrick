@@ -1,6 +1,6 @@
 #![allow(nonstandard_style)]
 
-use std::{error::Error, sync::{OnceLock, mpsc::Sender}};
+use std::{error::Error, sync::{OnceLock, mpsc::{self, Sender}}};
 
 use bluebrick::imgui;
 use dlopen::wrapper::{Container, WrapperApi};
@@ -14,14 +14,14 @@ use windows::{
     core::HRESULT,
 };
 
-use crate::{BBEvent, BLUEBRICK_HANDLE};
-use crate::overlay::renderers::{Renderer, RendererHandle};
-use crate::overlay::platforms::{PlatformHandle, SomePlatformHandle};
+use crate::{BBEvent, BLUEBRICK_HANDLE, overlay::{OverlayEvent, renderers::{RendererEvent, RendererHandle}}};
+use crate::overlay::renderers::Renderer;
+use crate::overlay::platforms::PlatformHandle;
 
 unsafe extern "C" {
     fn _ImGui_ImplDX9_Init(device: *mut *const IDirect3DDevice9_Vtbl) -> bool;
     fn _ImGui_ImplDX9_NewFrame();
-    fn _ImGui_ImplDX9_RenderDrawData(draw_data: *mut imgui::sys::ImDrawData);
+    fn _ImGui_ImplDX9_RenderDrawData(draw_data: &imgui::DrawData);
     fn _ImGui_ImplDX9_CreateDeviceObjects() -> bool;
     fn _ImGui_ImplDX9_InvalidateDeviceObjects();
 }
@@ -42,7 +42,13 @@ static_detour! {
 }
 
 pub enum DX9Event {
+    SetDevice { ptr: usize, tx: Sender<()> },
+}
 
+impl Into<BBEvent> for DX9Event {
+    fn into(self) -> BBEvent {
+        BBEvent::Overlay(OverlayEvent::Renderer(RendererEvent::DX9(self)))
+    }
 }
 
 pub struct DX9 {}
@@ -79,35 +85,27 @@ impl DX9 {
                 let real_present = std::mem::transmute(real_present);
 
                 match Direct3D9_Device_Present.initialize(real_present, |this, source_rect, dest_rect, dest_window_override, dirty_region| {
-                    if let Some(bb) = BLUEBRICK_HANDLE.get() {
+                    #[allow(irrefutable_let_patterns)]
+                    if let Some(bb) = BLUEBRICK_HANDLE.get() && let RendererHandle::DX9(dx9) = &bb.overlay.renderer {
                         static CALL_ONLY_ONCE: OnceLock<()> = OnceLock::new();
                         CALL_ONLY_ONCE.get_or_init(|| {
                             let mut params = Default::default();
                             let _ = ((**this).GetCreationParameters)(this.cast(), &mut params);
                             #[allow(irrefutable_let_patterns)]
-                            if let SomePlatformHandle::Win32(win32) = &bb.overlay.platform {
+                            if let PlatformHandle::Win32(win32) = &bb.overlay.platform {
                                 win32.set_window(params.hFocusWindow.0.cast());
                             }
 
-                            _ImGui_ImplDX9_Init(this);
+                            dx9.set_device(this);
                         });
 
-                        bb.overlay.platform.new_frame();
-                        _ImGui_ImplDX9_NewFrame();
-
                         bb.overlay.draw();
-                        let draw_data = {
-                            imgui::sys::igRender();
-                            imgui::sys::igGetDrawData()
-                        };
-
-                        _ImGui_ImplDX9_RenderDrawData(draw_data);
 
                         let result = Direct3D9_Device_Present.call(this, source_rect, dest_rect, dest_window_override, dirty_region);
 
                         bb.overlay.post_draw();
 
-                        return result;
+                        result
                     } else {
                         Direct3D9_Device_Present.call(this, source_rect, dest_rect, dest_window_override, dirty_region)
                     }
@@ -212,19 +210,36 @@ impl DX9 {
         Ok(Self {})
     }
 
+    fn set_device(device: *mut *const IDirect3DDevice9_Vtbl) {
+        unsafe {
+            _ImGui_ImplDX9_Init(device);
+        }
+    }
+
     pub fn handle_event(&mut self, event: DX9Event) {
         match event {
-
+            DX9Event::SetDevice { ptr, tx } => {
+                _ = tx.send(Self::set_device(ptr as _))
+            }
         }
     }
 }
 
 impl Renderer for DX9 {
+    fn new_frame(&self) {
+        unsafe {
+            _ImGui_ImplDX9_NewFrame();
+        }
+    }
 
+    fn render(&self, draw_data: &imgui::DrawData) {
+        unsafe {
+            _ImGui_ImplDX9_RenderDrawData(draw_data);
+        }
+    }
 }
 
 pub struct DX9Handle {
-    #[allow(unused)]
     tx: Sender<BBEvent>,
 }
 
@@ -237,9 +252,9 @@ impl DX9Handle {
 }
 
 impl DX9Handle {
-
-}
-
-impl RendererHandle for DX9Handle {
-
+    pub fn set_device(&self, device: *mut *const IDirect3DDevice9_Vtbl) {
+        let (sdtx, sdrx) = mpsc::channel();
+        _ = self.tx.send(DX9Event::SetDevice { ptr: device as _, tx: sdtx }.into());
+        sdrx.recv().expect("Bluebrick thread dropped sdtx");
+    }
 }

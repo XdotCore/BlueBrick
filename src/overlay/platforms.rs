@@ -59,30 +59,14 @@ impl Platform for SomePlatform {
     }
 }
 
-pub trait PlatformHandle {
-    fn new_frame(&self);
-}
-
-pub enum SomePlatformHandle {
+pub enum PlatformHandle {
     Win32(Win32Handle),
 }
 
-impl SomePlatformHandle {
+impl PlatformHandle {
     pub fn new(config: Config, tx: Sender<BBEvent>) -> Self {
         match config.platform {
-            RequestedPlatform::Win32 => SomePlatformHandle::Win32(Win32Handle::new(tx)),
+            RequestedPlatform::Win32 => PlatformHandle::Win32(Win32Handle::new(tx)),
         }
-    }
-
-    fn get_inner(&self) -> &dyn PlatformHandle {
-        match self {
-            Self::Win32(win32) => win32,
-        }
-    }
-}
-
-impl PlatformHandle for SomePlatformHandle {
-    fn new_frame(&self) {
-        self.get_inner().new_frame();
     }
 }

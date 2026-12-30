@@ -1,17 +1,13 @@
-use std::{ffi::{CStr, OsStr, c_char, c_void}, fs::{self, DirEntry}};
+use std::{ffi::{CStr, OsStr, c_char, c_void}, fs::{self, DirEntry}, path::PathBuf};
 
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
 use bluebrick::{imgui::{self, Ui, sys::ImGuiContext}};
 
-use crate::logger::{main_log_debug, main_log_error, main_log_warning};
-
-fn get_file_name(entry: &DirEntry) -> String {
-    entry.file_name().to_string_lossy().to_string()
-}
+use crate::{logger::{main_log_debug, main_log_error, main_log_warning}};
 
 #[derive(WrapperApi)]
-pub(crate) struct SubBrickApi {
+struct SubBrickApi {
     name: extern "C" fn() -> *const c_char,
     author: extern "C" fn() -> *const c_char,
     version: extern "C" fn() -> *const c_char,
@@ -25,32 +21,43 @@ pub(crate) struct SubBrickApi {
     draw: extern "C" fn(subbrick: *mut c_void, ui: &Ui),
 }
 
-pub(crate) struct SubBrick {
+struct SubBrick {
     ptr: *mut c_void,
     api: Container<SubBrickApi>,
-    file: DirEntry,
     enabled: bool,
+    name: String,
+    author: String,
+    version: String,
+    file_name: String,
 }
 
 impl SubBrick {
-    fn new(api: Container<SubBrickApi>, file: DirEntry) -> Self {
-        Self {
-            ptr: api.new(),
-            api,
-            file,
-            enabled: false,
-        }
-    }
-
     fn to_string(string: *const c_char) -> String {
         let string = unsafe { CStr::from_ptr(string) };
         String::from_utf8_lossy(string.to_bytes()).to_string()
     }
 
-    fn name(&self) -> String { Self::to_string((self.api.name)()) }
-    fn author(&self) -> String { Self::to_string((self.api.author)()) }
-    fn version(&self) -> String { Self::to_string((self.api.version)()) }
-    fn file_name(&self) -> String { get_file_name(&self.file) }
+    fn new(api: Container<SubBrickApi>, file: PathBuf) -> Self {
+        let ptr = api.new();
+        let name = Self::to_string((api.name)());
+        let author = Self::to_string((api.author)());
+        let version = Self::to_string((api.version)());
+
+        let file_name = match file.file_name() {
+            Some(name) => name.to_string_lossy().to_string(),
+            None => "".to_string(),
+        };
+
+        Self {
+            ptr,
+            api,
+            enabled: false,
+            name,
+            author,
+            version,
+            file_name,
+        }
+    }
     
     fn init(&self) {
         (self.api.init)(self.ptr);
@@ -81,15 +88,15 @@ impl SubBrick {
     fn draw(&self, ui: &Ui) { (self.api.draw)(self.ptr, ui) }
 
     fn string_info(&self) -> String {
-        format!("{} v{} by {} from {}", self.name(), self.version(), self.author(), self.file_name())
+        format!("{} v{} by {} from {}", self.name, self.version, self.author, self.file_name)
     }
 
     fn draw_brick_list_item(&mut self, ui: &Ui) {
         ui.group(|| {
-            ui.text(format!("{} v{}", self.name(), self.version()));
-            ui.text(format!("by {}", self.author()));
+            ui.text(format!("{} v{}", self.name, self.version));
+            ui.text(format!("by {}", self.author));
             ui.same_line();
-            ui.text_colored([0.5, 0.5, 0.5, 1.0], format!("from {}", self.file_name()));
+            ui.text_colored([0.5, 0.5, 0.5, 1.0], format!("from {}", self.file_name));
         });
         
         ui.same_line();
@@ -120,7 +127,7 @@ impl SubBrick {
     }
 }
 
-pub(crate) struct SubBrickManager {
+pub struct SubBrickManager {
     libraries: Vec<SubBrick>,
     mods: Vec<SubBrick>,
 }
@@ -129,7 +136,7 @@ impl SubBrickManager {
     pub fn new() -> Self {
         let mut new = Self {
             libraries: Vec::new(),
-            mods: Vec::new()
+            mods: Vec::new(),
         };
 
         main_log_debug!("Loading Libraries:");
@@ -139,6 +146,10 @@ impl SubBrickManager {
         Self::load_subbricks("mods", "bluebrick/mods", &mut new.mods);
 
         new
+    }
+
+    fn get_file_name(entry: &DirEntry) -> String {
+        entry.file_name().to_string_lossy().to_string()
     }
 
     fn load_subbricks(kind: &str, folder: &str, subbricks: &mut Vec<SubBrick>) {
@@ -167,7 +178,7 @@ impl SubBrickManager {
                 let file_type = match entry.file_type() {
                     Ok(file_type) => file_type,
                     Err(e) => {
-                        main_log_warning!("Unable to read file type of {} in BlueBrick {} folder: {}", get_file_name(&entry), kind, e);
+                        main_log_warning!("Unable to read file type of {} in BlueBrick {} folder: {}", Self::get_file_name(&entry), kind, e);
                         return None;
                     }
                 };
@@ -187,10 +198,10 @@ impl SubBrickManager {
             let mut subbrick = SubBrick::new(match unsafe { Container::<SubBrickApi>::load(entry.path()) } {
                 Ok(library) => library,
                 Err(e) => {
-                    main_log_warning!("Unable to load {} in BlueBrick {kind} folder: {}", get_file_name(&entry), e);
+                    main_log_warning!("Unable to load {} in BlueBrick {kind} folder: {}", Self::get_file_name(&entry), e);
                     continue;
                 }
-            }, entry);
+            }, entry.path());
 
             subbrick.set_imgui_ctx(unsafe { imgui::sys::igGetCurrentContext() });
             subbrick.init();

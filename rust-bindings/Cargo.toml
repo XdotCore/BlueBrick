@@ -7,11 +7,19 @@ edition = "2024"
 dlopen = "0.1.8"
 dlopen_derive = "0.1.4"
 msgbox = "0.7.0"
-imgui = { git="https://github.com/XdotCore/imgui-rs", features = ["docking", "freetype"] }
-imgui-sys = { git="https://github.com/XdotCore/imgui-rs", features = ["docking", "freetype", "lunasvg", "use-submodules"] }
-#imgui = { path="../../../imgui-rs/imgui", features = ["docking", "freetype"] }
-#imgui-sys = { path="../../../imgui-rs/imgui-sys", features = ["docking", "freetype", "lunasvg", "use-submodules"] }
+#imgui = { git="https://github.com/XdotCore/imgui-rs", features = ["docking", "freetype"] }
+#imgui-sys = { git="https://github.com/XdotCore/imgui-rs", features = ["docking", "freetype", "lunasvg", "use-submodules"] }
+imgui = { path="../../../imgui-rs/imgui", features = ["docking", "freetype"] }
+imgui-sys = { path="../../../imgui-rs/imgui-sys", features = ["docking", "freetype", "lunasvg", "use-submodules"] }
 bluebrick-proc-macros = { path="../proc-macros" }
+const_format = { version = "0.2.35", features = ["assertcp"] }
+
+[dependencies.retour]
+version = "0.4.0-alpha.4"
+features = [
+    "static-detour",
+    "42-args"
+]
 
 [lib]
 crate-type = ["rlib"]
