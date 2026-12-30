@@ -1,0 +1,12 @@
+[package]
+name = "bluebrick-mod-api"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dlopen = "0.1.8"
+dlopen_derive = "0.1.4"
+#imgui = { git="https://github.com/XdotCore/imgui-rs", features = ["docking", "freetype"] }
+#imgui-sys = { git="https://github.com/XdotCore/imgui-rs", features = ["docking", "freetype", "lunasvg", "use-submodules"] }
+imgui = { path="../../../../imgui-rs/imgui", features = ["docking", "freetype"] }
+imgui-sys = { path="../../../../imgui-rs/imgui-sys", features = ["docking", "freetype", "lunasvg", "use-submodules"] }

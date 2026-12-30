@@ -1,0 +1,22 @@
+[package]
+name = "bluebrick-mod"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bluebrick-mod-api.workspace = true
+bluebrick-mod-proc-macros.workspace = true
+dlopen = "0.1.8"
+dlopen_derive = "0.1.4"
+msgbox = "0.7.0"
+const_format = { version = "0.2.35", features = ["assertcp"] }
+
+[dependencies.retour]
+version = "0.4.0-alpha.4"
+features = [
+    "static-detour",
+    "42-args"
+]
+
+[lib]
+crate-type = ["rlib"]

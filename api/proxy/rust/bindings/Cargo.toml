@@ -1,0 +1,10 @@
+[package]
+name = "bluebrick-proxy"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bluebrick-proxy-api.workspace = true
+dlopen = "0.1.8"
+dlopen_derive = "0.1.4"
+msgbox = "0.7.0"
