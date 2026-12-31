@@ -1,39 +1,27 @@
-const IMGUI_PATH: &'static str = "../vendor/dear-imgui-rs/dear-imgui-sys/third-party/cimgui/imgui/";
+use std::env;
 
-fn add_file(files: &mut Vec<String>, file_path: &str) {
-    println!("cargo:rerun-if-changes={file_path}");
-    files.push(String::from(file_path));
-}
+fn main() {
+    // Taken from dear-imgui-sys
+    let include = env::var("DEP_DEAR_IMGUI_IMGUI_INCLUDE_PATH").unwrap();
+    let backends = env::var("DEP_DEAR_IMGUI_IMGUI_BACKENDS_PATH").unwrap();
 
-fn add_imgui_files(files: &mut Vec<String>, file_name: &str, bb_folder: &str, imgui_folder: &str) {
-    let c = format!("src/overlay/{bb_folder}/{file_name}.cpp");
-    let cpp = format!("{IMGUI_PATH}{imgui_folder}/{file_name}.cpp");
-
-    add_file(files, &c);
-    add_file(files, &cpp);
-}
-
-fn build_imgui_parts() {
-    let mut files = Vec::new();
-
-    add_imgui_files(&mut files, "imgui_impl_win32", "platforms", "backends");
-    add_imgui_files(&mut files, "imgui_impl_dx9", "renderers", "backends");
+    let dx9_shim = "src/overlay/renderers/imgui_impl_dx9.cpp";
+    println!("cargo:rerun-if-changed={dx9_shim}");
 
     let mut build = cc::Build::new();
-    build.files(files)
-        .include(IMGUI_PATH)
-        .cpp(true)
-        .std("c++17");
+    build.cpp(true)
+        .std("c++17")
+        .include(&include)
+        .include(&backends)
+        .file(dx9_shim)
+        .file(format!("{backends}/imgui_impl_dx9.cpp"));
 
-    for (key, value) in std::env::vars() {
+    // Our side needs to be built with the same defines as theirs
+    for (key, value) in env::vars() {
         if let Some(name) = key.strip_prefix("DEP_DEAR_IMGUI_DEFINE_") {
             build.define(name, value.as_str());
         }
     }
-    
-    build.compile("imgui");
-}
 
-fn main() {
-    build_imgui_parts();
+    build.compile("bluebrick_imgui");
 }

@@ -3,9 +3,10 @@
 use std::{error::Error, slice, sync::mpsc::{self, Sender}};
 
 use bluebrick_mod_api::dear_imgui_rs;
+use dear_imgui_sys::backend_shim::win32::{dear_imgui_backend_win32_init, dear_imgui_backend_win32_new_frame, dear_imgui_backend_win32_wnd_proc_handler};
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
-use retour::static_detour;
+use detour::static_detour;
 use windows::{
     Win32::{
         Foundation::{FALSE, HWND, LPARAM, LRESULT, TRUE, WPARAM},
@@ -20,12 +21,6 @@ use windows::{
 use crate::{BBEvent, BLUEBRICK_HANDLE};
 use crate::overlay::OverlayEvent;
 use crate::overlay::platforms::{Platform, PlatformEvent, PlatformHandle};
-
-unsafe extern "C" {
-    fn _ImGui_ImplWin32_Init(hwnd: HWND) -> bool;
-    fn _ImGui_ImplWin32_NewFrame();
-    fn _ImGui_ImplWin32_WndProcHandler(hWnd: HWND, msg: u32, wParam: WPARAM, lParam: LPARAM) -> BOOL;
-}
 
 #[derive(WrapperApi)]
 struct User32Api {
@@ -61,7 +56,7 @@ impl Win32 {
         unsafe {
             let io = dear_imgui_rs::sys::igGetIO_Nil();
 
-            if _ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam).as_bool() {
+            if dear_imgui_backend_win32_wnd_proc_handler(hwnd.0, msg, wparam.0, lparam.0) != 0 {
                 return LRESULT(true as isize);
             }
 
@@ -148,7 +143,7 @@ impl Win32 {
 
             self.true_wndproc = std::mem::transmute(SetWindowLongPtrA(self.window, GWLP_WNDPROC, Self::FakeWndProc as *const () as _));
 
-            _ImGui_ImplWin32_Init(self.window);
+            dear_imgui_backend_win32_init(self.window.0);
         }
     }
 
@@ -171,7 +166,7 @@ impl Win32 {
 impl Platform for Win32 {
     fn new_frame(&self) {
         unsafe {
-            _ImGui_ImplWin32_NewFrame();
+            dear_imgui_backend_win32_new_frame();
         }
     }
 }

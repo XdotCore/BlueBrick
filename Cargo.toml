@@ -15,7 +15,5 @@ bluebrick-bindings = { path = "bindings/core", version = "0.1.0" }
 bluebrick-mod-api = { path = "api/mod/core", version = "0.1.0" }
 bluebrick-mod-proc-macros = { path = "api/mod/rust/proc-macros", version = "0.1.0" }
 bluebrick-proxy-api = { path = "api/proxy/core", version = "0.1.0" }
-
-[patch.crates-io]
 dear-imgui-rs = { path = "vendor/dear-imgui-rs/dear-imgui" }
 dear-imgui-sys = { path = "vendor/dear-imgui-rs/dear-imgui-sys" }

@@ -12,7 +12,7 @@ use web_colors::WebColor;
 
 macro_rules! main_log {
     ($($arg:tt)*) => {
-        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Info);
+        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Info)
     }
 }
 pub(crate) use main_log;
@@ -20,7 +20,7 @@ pub(crate) use main_log;
 #[allow(unused_macros)]
 macro_rules! main_log_debug {
     ($($arg:tt)*) => {
-        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Debug);
+        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Debug)
     }
 }
 #[allow(unused_imports)]
@@ -28,14 +28,14 @@ pub(crate) use main_log_debug;
 
 macro_rules! main_log_warning {
     ($($arg:tt)*) => {
-        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Warning);
+        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Warning)
     }
 }
 pub(crate) use main_log_warning;
 
 macro_rules! main_log_error {
     ($($arg:tt)*) => {
-        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Error);
+        crate::logger::MainLogger::instance().log_with_severity(&format!($($arg)*), bluebrick_mod_api::logger::Severity::Error)
     }
 }
 pub(crate) use main_log_error;

@@ -4,7 +4,9 @@ mod renderers;
 use std::{error::Error, path::PathBuf, sync::mpsc::{self, Sender}};
 
 use bluebrick_proxy_api::Config;
-use bluebrick_mod_api::dear_imgui_rs::{self, Condition, ConfigFlags, FontConfig, FontSource, Key, Ui, WindowFlags};
+use bluebrick_mod_api::dear_imgui_rs::{self, Condition, ConfigFlags, FontConfig, FontId, FontLoaderFlags, FontSource, Key, Ui, WindowFlags};
+use bluebrick_mod_api::dear_imgui_rs::render::SynchronousRendererConsumer;
+use bluebrick_mod_api::dear_imgui_rs::sys;
 
 use crate::{BBEvent, overlay::{platforms::Platform, renderers::Renderer}};
 use crate::logger::{MainLogger, main_log};
@@ -25,7 +27,19 @@ impl Into<BBEvent> for OverlayEvent {
     }
 }
 
+#[allow(unused)]
+struct Fonts {
+    regular: FontId,
+    bold: FontId,
+    italic: FontId,
+    bold_italic: FontId,
+}
+
 pub struct Overlay {
+    // Claims the font atlas for a renderer that handles textures. Keep it alive.
+    _renderer_consumer: SynchronousRendererConsumer,
+    #[allow(unused)]
+    fonts: Fonts,
     imgui: dear_imgui_rs::Context,
     platform: SomePlatform,
     renderer: RendererVariant,
@@ -50,9 +64,12 @@ impl Overlay {
         flags.insert(ConfigFlags::DOCKING_ENABLE);
         io.set_config_flags(flags);
 
-        Self::add_fonts(&mut imgui);
+        let fonts = Self::add_fonts(&mut imgui);
+        let renderer_consumer = imgui.create_synchronous_renderer_consumer()?;
 
         Ok(Self {
+            _renderer_consumer: renderer_consumer,
+            fonts,
             imgui,
             platform,
             renderer,
@@ -64,72 +81,40 @@ impl Overlay {
         })
     }
 
-    fn add_fonts(imgui: &mut dear_imgui_rs::Context) {
+    fn add_fonts(imgui: &mut dear_imgui_rs::Context) -> Fonts {
         const FONT_BYTES: &[u8] = include_bytes!("overlay/fonts/CascadiaCode/CascadiaCode.ttf");
         const FONT_ITALIC_BYTES: &[u8] = include_bytes!("overlay/fonts/CascadiaCode/CascadiaCodeItalic.ttf");
-        const FONT_EMOJI_BYTES: &[u8] = include_bytes!("overlay/fonts/FluentUIEmoji/FluentUIEmojiFlat.ttf");
         const FONT_SIZE: f32 = 16.0;
-        /*let font_range: FontGlyphRanges = FontGlyphRanges::from_slice(&[0x1, 0x1FFFF, 0]);
 
-        // Regular with emojis
-        imgui.fonts().add_font(&[
-            FontSource::TtfData {
-                data: FONT_BYTES,
-                size_pixels: FONT_SIZE,
-                config: Some(FontConfig {
-                    glyph_ranges: font_range.clone(),
-                    name: Some(String::from("Cascadia Code")),
-                    ..Default::default()
-                }),
-            },
-            FontSource::TtfData {
-                data: FONT_EMOJI_BYTES,
-                size_pixels: FONT_SIZE,
-                config: Some(FontConfig {
-                    oversample_h: 1,
-                    oversample_v: 1,
-                    font_builder_flags: imgui::sys::ImGuiFreeTypeBuilderFlags_LoadColor,
-                    glyph_ranges: font_range.clone(),
-                    name: Some(String::from("Fluent UI Emoji Flat")),
-                    ..Default::default()
-                })
-            }
-        ]);
+        fn config(name: &str, flags: FontLoaderFlags) -> FontConfig {
+            FontConfig::new().size_pixels(FONT_SIZE).name(name).font_loader_flags(flags)
+        }
 
-        // bold
-        imgui.fonts().add_font(&[FontSource::TtfData {
-            data: FONT_BYTES,
-            size_pixels: FONT_SIZE,
-            config: Some(FontConfig {
-                font_builder_flags: imgui::sys::ImGuiFreeTypeBuilderFlags_Bold,
-                glyph_ranges: font_range.clone(),
-                name: Some(String::from("Cascadia Code Bold")),
-                ..Default::default()
-            })
-        }]);
+        let atlas = imgui.font_atlas();
+        let regular_source = || FontSource::ttf_bytes(FONT_BYTES)
+            .with_config(config("Cascadia Code", FontLoaderFlags::NONE));
 
-        // italic
-        imgui.fonts().add_font(&[FontSource::TtfData {
-            data: FONT_ITALIC_BYTES,
-            size_pixels: FONT_SIZE,
-            config: Some(FontConfig {
-                glyph_ranges: font_range.clone(),
-                name: Some(String::from("Cascadia Code Italic")),
-                ..Default::default()
-            })
-        }]);
+        // Regular with emojis. The first font added is the default font.
+        let emoji = std::fs::read(r"C:\Windows\Fonts\seguiemj.ttf").ok();
+        let with_emoji = emoji.as_deref().and_then(|data| {
+            let emoji_source = FontSource::ttf_bytes(data)
+                .with_config(config("Emoji", FontLoaderFlags::LOAD_COLOR));
+            atlas.try_add_font(&[regular_source(), emoji_source])
+                .map_err(|e| main_log!("Could not load emoji font: {e}"))
+                .ok()
+        });
+        let regular = with_emoji.unwrap_or_else(|| atlas.add_font(&[regular_source()]));
 
-        // bold + italic
-        imgui.fonts().add_font(&[FontSource::TtfData {
-            data: FONT_ITALIC_BYTES,
-            size_pixels: FONT_SIZE,
-            config: Some(FontConfig {
-                font_builder_flags: imgui::sys::ImGuiFreeTypeBuilderFlags_Bold,
-                glyph_ranges: font_range.clone(),
-                name: Some(String::from("Cascadia Code Bold + Italic")),
-                ..Default::default()
-            })
-        }]);*/
+        let add = |data, name, flags| {
+            atlas.add_font(&[FontSource::ttf_bytes(data).with_config(config(name, flags))])
+        };
+
+        Fonts {
+            regular,
+            bold: add(FONT_BYTES, "Cascadia Code Bold", FontLoaderFlags::BOLD),
+            italic: add(FONT_ITALIC_BYTES, "Cascadia Code Italic", FontLoaderFlags::NONE),
+            bold_italic: add(FONT_ITALIC_BYTES, "Cascadia Code Bold + Italic", FontLoaderFlags::BOLD),
+        }
     }
 
     pub fn draw(&mut self, subbrick_manager: &mut SubBrickManager) {
@@ -187,7 +172,12 @@ impl Overlay {
             subbrick_manager.draw_all(ui);
         }
 
-        let draw_data = self.imgui.render();
+        // The C++ DX9 backend creates and updates textures itself, so hand it the raw
+        // draw data instead of going through Context::render().
+        let draw_data = unsafe {
+            sys::igRender();
+            sys::igGetDrawData()
+        };
         self.renderer.render(draw_data);
     }
 

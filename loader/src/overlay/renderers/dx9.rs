@@ -2,10 +2,10 @@
 
 use std::{error::Error, sync::{OnceLock, mpsc::{self, Sender}}};
 
-use bluebrick_mod_api::dear_imgui_rs;
+use bluebrick_mod_api::dear_imgui_rs::sys::ImDrawData;
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
-use retour::static_detour;
+use detour::static_detour;
 use windows::{
     Win32::{
         Foundation::{HWND, RECT},
@@ -21,7 +21,7 @@ use crate::overlay::platforms::PlatformHandle;
 unsafe extern "C" {
     fn _ImGui_ImplDX9_Init(device: *mut *const IDirect3DDevice9_Vtbl) -> bool;
     fn _ImGui_ImplDX9_NewFrame();
-    fn _ImGui_ImplDX9_RenderDrawData(draw_data: &dear_imgui_rs::DrawData);
+    fn _ImGui_ImplDX9_RenderDrawData(draw_data: *mut ImDrawData);
     fn _ImGui_ImplDX9_CreateDeviceObjects() -> bool;
     fn _ImGui_ImplDX9_InvalidateDeviceObjects();
 }
@@ -51,7 +51,9 @@ impl Into<BBEvent> for DX9Event {
     }
 }
 
-pub struct DX9 {}
+pub struct DX9 {
+    device: *mut *const IDirect3DDevice9_Vtbl,
+}
 
 impl DX9 {
     fn hook_device(device: *const *const IDirect3DDevice9_Vtbl) {
@@ -207,10 +209,11 @@ impl DX9 {
 
     pub fn new() -> Result<Self, Box<dyn Error>> {
         Self::init()?;
-        Ok(Self {})
+        Ok(Self { device: std::ptr::null_mut() })
     }
 
-    fn set_device(device: *mut *const IDirect3DDevice9_Vtbl) {
+    fn set_device(&mut self, device: *mut *const IDirect3DDevice9_Vtbl) {
+        self.device = device;
         unsafe {
             _ImGui_ImplDX9_Init(device);
         }
@@ -219,7 +222,7 @@ impl DX9 {
     pub fn handle_event(&mut self, event: DX9Event) {
         match event {
             DX9Event::SetDevice { ptr, tx } => {
-                _ = tx.send(Self::set_device(ptr as _))
+                _ = tx.send(self.set_device(ptr as _))
             }
         }
     }
@@ -232,9 +235,16 @@ impl Renderer for DX9 {
         }
     }
 
-    fn render(&self, draw_data: &dear_imgui_rs::DrawData) {
+    fn render(&self, draw_data: *mut ImDrawData) {
+        if self.device.is_null() {
+            return;
+        }
         unsafe {
-            _ImGui_ImplDX9_RenderDrawData(draw_data);
+            // Present runs after the game's EndScene, so open a scene of our own.
+            if ((**self.device).BeginScene)(self.device.cast()).is_ok() {
+                _ImGui_ImplDX9_RenderDrawData(draw_data);
+                let _ = ((**self.device).EndScene)(self.device.cast());
+            }
         }
     }
 }

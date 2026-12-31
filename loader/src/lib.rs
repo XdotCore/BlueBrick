@@ -7,7 +7,7 @@ mod hooking;
 use std::{error::Error, fmt, mem, sync::{OnceLock, mpsc::{self, Sender}}, thread};
 
 use bluebrick_proxy_api::Config;
-use retour::static_detour;
+use detour::static_detour;
 
 use crate::logger::{main_log_debug, main_log_error};
 use crate::overlay::{Overlay, OverlayEvent, OverlayHandle};

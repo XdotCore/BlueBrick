@@ -4,6 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-dear-imgui-rs = { version = "0.24.0", features = ["build-from-source"] }
+dear-imgui-rs = { workspace = true, features = ["build-from-source"] }
 dlopen = "0.1.8"
 dlopen_derive = "0.1.4"

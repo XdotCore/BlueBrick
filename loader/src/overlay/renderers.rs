@@ -3,7 +3,7 @@ pub mod dx9;
 use std::error::Error;
 use std::sync::mpsc::Sender;
 
-use bluebrick_mod_api::dear_imgui_rs::DrawData;
+use bluebrick_mod_api::dear_imgui_rs::sys::ImDrawData;
 use bluebrick_proxy_api::{Config, RequestedRenderer};
 
 use crate::BBEvent;
@@ -22,7 +22,7 @@ impl Into<BBEvent> for RendererEvent {
 
 pub trait Renderer {
     fn new_frame(&self);
-    fn render(&self, draw_data: &DrawData);
+    fn render(&self, draw_data: *mut ImDrawData);
 }
 
 pub enum RendererVariant {
@@ -61,7 +61,7 @@ impl Renderer for RendererVariant {
         self.get_inner().new_frame();
     }
 
-    fn render(&self, draw_data: &DrawData) {
+    fn render(&self, draw_data: *mut ImDrawData) {
         self.get_inner().render(draw_data);
     }
 }
