@@ -1,4 +1,5 @@
-use bluebrick_proxy_api::Config;
+pub use bluebrick_proxy_api::*;
+
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
 
