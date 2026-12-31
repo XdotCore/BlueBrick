@@ -2,7 +2,7 @@ use std::{ffi::{CStr, OsStr, c_char, c_void}, fs::{self, DirEntry}, path::PathBu
 
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
-use bluebrick_mod_api::{imgui::{self, Ui, sys::ImGuiContext}};
+use bluebrick_mod_api::{dear_imgui_rs::{self, Ui, sys::ImGuiContext}};
 
 use crate::{logger::{main_log_debug, main_log_error, main_log_warning}};
 
@@ -103,17 +103,19 @@ impl SubBrick {
         ui.dummy([50.0, 0.0]);
         ui.same_line();
         ui.group(|| {
-            ui.disabled(self.enabled, || {
+            {
+                let _disabled = ui.begin_disabled_with_cond(self.enabled);
                 if ui.button("Enable") {
                     self.enable();
                 }
-            });
+            }
 
-            ui.disabled(!self.enabled, || {
+            {
+                let _disabled = ui.begin_disabled_with_cond(!self.enabled);
                 if ui.button("Disable") {
                     self.disable();
                 }
-            });
+            }
         });
 
         ui.same_line();
@@ -203,7 +205,7 @@ impl SubBrickManager {
                 }
             }, entry.path());
 
-            subbrick.set_imgui_ctx(unsafe { imgui::sys::igGetCurrentContext() });
+            subbrick.set_imgui_ctx(unsafe { dear_imgui_rs::sys::igGetCurrentContext() });
             subbrick.init();
             subbrick.enable();
             subbricks.push(subbrick);

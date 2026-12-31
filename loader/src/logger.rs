@@ -5,7 +5,7 @@ pub mod web_colors;
 
 use std::{env, ffi::{CStr, c_char}, fs::File, io::Write, sync::{LazyLock, Mutex, MutexGuard, OnceLock}};
 
-use bluebrick_mod_api::{imgui::{StyleColor, StyleVar, Ui}, logger::Severity};
+use bluebrick_mod_api::{dear_imgui_rs::{StyleColor, StyleVar, Ui}, logger::Severity};
 use colored::{Color, ColoredString, Colorize};
 use regex::Regex;
 use web_colors::WebColor;
@@ -232,8 +232,8 @@ impl MainLogger {
         }
 
         // scroll to end, including logic for the scrollbar covering part of the window
-        if self.log_scroll_changed && (ui.scroll_y() + ui.clone_style().scrollbar_size) >= ui.scroll_max_y() {
-            ui.set_scroll_here_y_with_ratio(1.0);
+        if self.log_scroll_changed && (ui.scroll_y() + ui.clone_style().scrollbar_size()) >= ui.scroll_max_y() {
+            ui.set_scroll_here_y(1.0);
             self.log_scroll_changed = false;
         }
     }

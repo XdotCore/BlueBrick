@@ -3,7 +3,7 @@ pub mod dx9;
 use std::error::Error;
 use std::sync::mpsc::Sender;
 
-use bluebrick_mod_api::imgui::DrawData;
+use bluebrick_mod_api::dear_imgui_rs::DrawData;
 use bluebrick_proxy_api::{Config, RequestedRenderer};
 
 use crate::BBEvent;

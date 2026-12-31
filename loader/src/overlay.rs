@@ -4,7 +4,7 @@ mod renderers;
 use std::{error::Error, path::PathBuf, sync::mpsc::{self, Sender}};
 
 use bluebrick_proxy_api::Config;
-use bluebrick_mod_api::imgui::{self, Condition, ConfigFlags, FontConfig, FontGlyphRanges, FontSource, Key, Ui};
+use bluebrick_mod_api::dear_imgui_rs::{self, Condition, ConfigFlags, FontConfig, FontSource, Key, Ui, WindowFlags};
 
 use crate::{BBEvent, overlay::{platforms::Platform, renderers::Renderer}};
 use crate::logger::{MainLogger, main_log};
@@ -26,7 +26,7 @@ impl Into<BBEvent> for OverlayEvent {
 }
 
 pub struct Overlay {
-    imgui: imgui::Context,
+    imgui: dear_imgui_rs::Context,
     platform: SomePlatform,
     renderer: RendererVariant,
     show_hide_key: Key,
@@ -41,12 +41,14 @@ impl Overlay {
         let platform = SomePlatform::new(config)?;
         let renderer = RendererVariant::new(config)?;
 
-        let mut imgui = imgui::Context::create();
-        imgui.style_mut().use_dark_colors();
+        let mut imgui = dear_imgui_rs::Context::create();
 
-        imgui.set_ini_filename(Some(PathBuf::from("bluebrick/imgui.ini")));
+        imgui.set_ini_filename(Some(PathBuf::from("bluebrick/imgui.ini")))?;
 
-        imgui.io_mut().config_flags |= ConfigFlags::DOCKING_ENABLE;
+        let io = imgui.io_mut();
+        let mut flags = io.config_flags();
+        flags.insert(ConfigFlags::DOCKING_ENABLE);
+        io.set_config_flags(flags);
 
         Self::add_fonts(&mut imgui);
 
@@ -62,12 +64,12 @@ impl Overlay {
         })
     }
 
-    fn add_fonts(imgui: &mut imgui::Context) {
+    fn add_fonts(imgui: &mut dear_imgui_rs::Context) {
         const FONT_BYTES: &[u8] = include_bytes!("overlay/fonts/CascadiaCode/CascadiaCode.ttf");
         const FONT_ITALIC_BYTES: &[u8] = include_bytes!("overlay/fonts/CascadiaCode/CascadiaCodeItalic.ttf");
         const FONT_EMOJI_BYTES: &[u8] = include_bytes!("overlay/fonts/FluentUIEmoji/FluentUIEmojiFlat.ttf");
         const FONT_SIZE: f32 = 16.0;
-        let font_range: FontGlyphRanges = FontGlyphRanges::from_slice(&[0x1, 0x1FFFF, 0]);
+        /*let font_range: FontGlyphRanges = FontGlyphRanges::from_slice(&[0x1, 0x1FFFF, 0]);
 
         // Regular with emojis
         imgui.fonts().add_font(&[
@@ -127,14 +129,14 @@ impl Overlay {
                 name: Some(String::from("Cascadia Code Bold + Italic")),
                 ..Default::default()
             })
-        }]);
+        }]);*/
     }
 
     pub fn draw(&mut self, subbrick_manager: &mut SubBrickManager) {
         self.platform.new_frame();
         self.renderer.new_frame();
 
-        let ui = self.imgui.new_frame();
+        let ui = self.imgui.frame();
 
         if ui.is_key_pressed(self.show_hide_key) {
             self.is_showing = !self.is_showing;
@@ -148,16 +150,16 @@ impl Overlay {
             
             ui.main_menu_bar(|| {
                 ui.menu("Blue Brick", || {
-                    ui.menu_item_config("Show Logs").build_with_ref(&mut self.show_logs);
-                    ui.menu_item_config("Show Bricks").build_with_ref(&mut self.show_bricks);
+                    ui.menu_item_toggle_no_shortcut("Show Logs", &mut self.show_logs, true);
+                    ui.menu_item_toggle_no_shortcut("Show Bricks", &mut self.show_bricks, true);
 
                     ui.separator();
 
-                    ui.menu_item_config("Show ImGui Demo").build_with_ref(&mut self.show_demo_window);
+                    ui.menu_item_toggle_no_shortcut("Show ImGui Demo", &mut self.show_demo_window, true);
 
                     ui.separator();
 
-                    if ui.menu_item_config("Quit").shortcut("Alt + F4").build() {
+                    if ui.menu_item_with_shortcut("Quit", "Alt + F4") {
                         // TODO: ask are you sure
                         std::process::exit(0);
                     }
@@ -190,7 +192,7 @@ impl Overlay {
     }
 
     fn show_logs(ui: &Ui, opened: &mut bool) {
-        ui.window("Log Window").size([900.0, 650.0], Condition::FirstUseEver).horizontal_scrollbar(true).opened(opened).build(|| {
+        ui.window("Log Window").size([900.0, 650.0], Condition::FirstUseEver).flags(WindowFlags::HORIZONTAL_SCROLLBAR).opened(opened).build(|| {
             let mut main_logger = MainLogger::instance();
 
             main_logger.draw_logs(ui);

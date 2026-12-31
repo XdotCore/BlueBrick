@@ -2,7 +2,7 @@
 
 use std::{error::Error, slice, sync::mpsc::{self, Sender}};
 
-use bluebrick_mod_api::imgui;
+use bluebrick_mod_api::dear_imgui_rs;
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
 use retour::static_detour;
@@ -59,7 +59,7 @@ pub struct Win32 {
 impl Win32 {
     fn FakeWndProc(hwnd: HWND, mut msg: u32, mut wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         unsafe {
-            let io = imgui::sys::igGetIO();
+            let io = dear_imgui_rs::sys::igGetIO_Nil();
 
             if _ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam).as_bool() {
                 return LRESULT(true as isize);

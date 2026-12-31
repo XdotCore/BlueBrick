@@ -2,7 +2,7 @@
 
 use std::{error::Error, sync::{OnceLock, mpsc::{self, Sender}}};
 
-use bluebrick_mod_api::imgui;
+use bluebrick_mod_api::dear_imgui_rs;
 use dlopen::wrapper::{Container, WrapperApi};
 use dlopen_derive::WrapperApi;
 use retour::static_detour;
@@ -21,7 +21,7 @@ use crate::overlay::platforms::PlatformHandle;
 unsafe extern "C" {
     fn _ImGui_ImplDX9_Init(device: *mut *const IDirect3DDevice9_Vtbl) -> bool;
     fn _ImGui_ImplDX9_NewFrame();
-    fn _ImGui_ImplDX9_RenderDrawData(draw_data: &imgui::DrawData);
+    fn _ImGui_ImplDX9_RenderDrawData(draw_data: &dear_imgui_rs::DrawData);
     fn _ImGui_ImplDX9_CreateDeviceObjects() -> bool;
     fn _ImGui_ImplDX9_InvalidateDeviceObjects();
 }
@@ -232,7 +232,7 @@ impl Renderer for DX9 {
         }
     }
 
-    fn render(&self, draw_data: &imgui::DrawData) {
+    fn render(&self, draw_data: &dear_imgui_rs::DrawData) {
         unsafe {
             _ImGui_ImplDX9_RenderDrawData(draw_data);
         }

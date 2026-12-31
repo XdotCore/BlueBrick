@@ -1,3 +1,3 @@
 pub mod logger;
 
-pub use imgui;
+pub use dear_imgui_rs;

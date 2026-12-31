@@ -36,7 +36,7 @@ pub fn bluebrick_library(args: TokenStream, item: TokenStream) -> TokenStream {
             use std::ffi::{c_char, CStr, CString, c_void};
             use std::sync::LazyLock;
 
-            use bluebrick::imgui;
+            use bluebrick::dear_imgui_rs;
             use bluebrick::logger::{HasLogger, LibraryLogger, Logger};
             use bluebrick::subbrick::Library;
 
@@ -83,14 +83,14 @@ pub fn bluebrick_library(args: TokenStream, item: TokenStream) -> TokenStream {
             }
 
             #[unsafe(no_mangle)]
-            extern "C" fn set_imgui_ctx(ctx: *mut imgui::sys::ImGuiContext) {
+            extern "C" fn set_imgui_ctx(ctx: *mut dear_imgui_rs::sys::ImGuiContext) {
                 unsafe {
-                    imgui::sys::igSetCurrentContext(ctx);
+                    dear_imgui_rs::sys::igSetCurrentContext(ctx);
                 }
             }
 
             #[unsafe(no_mangle)]
-            extern "C" fn draw(lib: *mut #lib_name, ui: &imgui::Ui) {
+            extern "C" fn draw(lib: *mut #lib_name, ui: &dear_imgui_rs::Ui) {
                 unsafe {
                     (*lib).draw(ui);
                 }

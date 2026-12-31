@@ -1,4 +1,4 @@
-use bluebrick_mod_api::imgui::Ui;
+use bluebrick_mod_api::dear_imgui_rs::Ui;
 
 use bluebrick_mod_api::logger::HasLogger;
 
